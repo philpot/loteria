@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
-def create_montage_9up(card_paths, background_color, output_path, tabla_num, version, n_cards, run_id, mode="debug"):
+def create_montage_9up(card_paths, background_color, output_path, tabla_num, version, n_cards, run_id, mode="debug", spacing=20, letter=False):
     """
     Arrange 9 cards in a 3×3 grid on a background.
     Add a small footer with metadata.
@@ -20,13 +20,20 @@ def create_montage_9up(card_paths, background_color, output_path, tabla_num, ver
     # Grid layout
     COLS = 3
     ROWS = 3
-    SPACING = 20
     MARGIN = 30
     FOOTER_HEIGHT = 60
 
-    # Calculate montage dimensions
-    montage_width = MARGIN * 2 + COLS * CARD_WIDTH + (COLS - 1) * SPACING
-    montage_height = MARGIN * 2 + ROWS * CARD_HEIGHT + (ROWS - 1) * SPACING + FOOTER_HEIGHT
+    block_width = COLS * CARD_WIDTH + (COLS - 1) * spacing
+    block_height = ROWS * CARD_HEIGHT + (ROWS - 1) * spacing
+
+    if letter:
+        montage_width, montage_height = 2550, 3300  # US Letter at 300 DPI
+        origin_x = (montage_width - block_width) // 2
+        origin_y = (montage_height - block_height) // 2
+    else:
+        montage_width = MARGIN * 2 + block_width
+        montage_height = MARGIN * 2 + block_height + FOOTER_HEIGHT
+        origin_x = origin_y = MARGIN
 
     # Parse background color
     if isinstance(background_color, str) and background_color.startswith("#"):
@@ -54,8 +61,8 @@ def create_montage_9up(card_paths, background_color, output_path, tabla_num, ver
         row = idx // COLS
         col = idx % COLS
 
-        x = MARGIN + col * (CARD_WIDTH + SPACING)
-        y = MARGIN + row * (CARD_HEIGHT + SPACING)
+        x = origin_x + col * (CARD_WIDTH + spacing)
+        y = origin_y + row * (CARD_HEIGHT + spacing)
 
         montage.paste(card, (x, y))
 
@@ -157,8 +164,18 @@ def main():
         "--mode", type=str, choices=["card", "debug", "tabla"], default="debug",
         help="Footer mode: 'card'=no footer, 'debug'=full metadata, 'tabla'=table number + copyright only"
     )
+    parser.add_argument(
+        "--spacing", type=int, default=20,
+        help="Gap between cards in pixels (default: 20; use 0 for cutting)"
+    )
+    parser.add_argument(
+        "--letter", action="store_true",
+        help="Center the grid on a 300 DPI US Letter page (2550x3300); requires --mode card"
+    )
 
     args = parser.parse_args()
+    if args.letter and args.mode != "card":
+        parser.error("--letter requires --mode card")
 
     # Build card paths
     card_dir = Path(args.card_dir)
@@ -196,7 +213,9 @@ def main():
         args.version,
         args.cards,
         args.run_id,
-        args.mode
+        args.mode,
+        args.spacing,
+        args.letter,
     )
 
 

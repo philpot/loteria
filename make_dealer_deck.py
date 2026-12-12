@@ -27,7 +27,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("builds/dfe/dealer_deck"),
+        default=Path("builds/sheila/dealer_deck"),
         help="folder for sheet_NN.png files (default: %(default)s)",
     )
     args = parser.parse_args()
@@ -37,12 +37,10 @@ def main():
         cmd = [
             "uv", "run", "python", "montage_9up.py",
             "--card-dir", str(args.cards),
-            "--background-color", "#FFFFF0",
-            "-T", "0",
-            "-V", "0.0",
-            "-N", "56",
-            "-R", "42",
-            "--mode", "tabla",
+            "--background-color", "#FFFFFF",
+            "--mode", "card",
+            "--spacing", "0",
+            "--letter",
             "-o", str(args.output / f"sheet_{sheet_num}.png"),
             "--card-list", ",".join(str(n) for n in numbers),
         ]
