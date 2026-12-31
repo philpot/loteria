@@ -10,10 +10,11 @@ Usage (from the project root):
 Expected columns: palette_id, palette_name, role, color_name, hex, use_on_cards.
 Rows are grouped by palette_id (in file order). If palette_id is missing, all rows
 form one palette. Each palette shows a schematic scene painted with its colors
-(matched by role), then a card per color.
+(matched by role name, or by hue when the role names differ), then a card per color.
 
 Stdlib only. Open the output file in a browser.
 """
+import colorsys
 import csv
 import html
 import pathlib
@@ -26,15 +27,21 @@ ARTIFACT_DIR = HERE.parent / "artifacts"
 
 HEX_RE = re.compile(r"^#?([0-9A-Fa-f]{6})$")
 
-# Roles a palette may leave out. The scene falls back to a related role.
-ROLE_FALLBACK = {
-    "light_green": "soft_green",
-    "deep_green": "soft_green",
-    "rich_accent": "outline_dark",
-    "true_orange": "sunny_yellow",
-    "sunny_yellow": "true_orange",
-    "outline_dark": "rich_accent",
+# Scene slot -> role name to look for first. Palettes that use other role names
+# get their slots picked by color instead (see scene_colors).
+SLOT_ROLES = {
+    "background": "background",
+    "sky": "sky_blue",
+    "sun": "sunny_yellow",
+    "halo": "true_orange",
+    "hill": "deep_green",
+    "grass": "soft_green",
+    "brown": "outline_dark",
+    "maroon": "rich_accent",
 }
+
+# Target hue (degrees) for the slots that are matched by color.
+SLOT_HUE = {"sky": 210, "sun": 50, "halo": 25, "hill": 130, "grass": 100, "maroon": 350}
 
 
 def normalize_hex(value, row_number):
@@ -64,26 +71,50 @@ def load_palettes(path):
     return palettes
 
 
-def role_colors(rows):
-    """Map role -> hex for one palette, filling missing roles from ROLE_FALLBACK."""
-    roles = {row["role"].strip(): row["hex"] for row in rows if row.get("role")}
-    for role, fallback in ROLE_FALLBACK.items():
-        if role not in roles and fallback in roles:
-            roles[role] = roles[fallback]
-    return roles
+def hsl(hex_value):
+    """Return (hue in degrees, saturation, lightness) for a #RRGGBB value."""
+    r, g, b = (int(hex_value[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    return h * 360, s, l
 
 
-def scene_svg(roles):
+def hue_distance(hex_value, target):
+    """Degrees from the target hue. Near-grays get a large penalty, since their hue is meaningless."""
+    h, s, _ = hsl(hex_value)
+    distance = abs(h - target) % 360
+    distance = min(distance, 360 - distance)
+    return distance + (90 if s < 0.15 else 0)
+
+
+def scene_colors(rows):
+    """Pick one color per scene slot. Role names are used when present; otherwise by color."""
+    by_role = {row["role"].strip(): row["hex"] for row in rows if row.get("role")}
+    colors = [row["hex"] for row in rows]
+    chosen = {slot: by_role[role] for slot, role in SLOT_ROLES.items() if role in by_role}
+    if "background" not in chosen:
+        chosen["background"] = max(colors, key=lambda c: hsl(c)[2])
+    if "brown" not in chosen:
+        chosen["brown"] = min(colors, key=lambda c: hsl(c)[2])
+    for slot, target in SLOT_HUE.items():
+        if slot in chosen:
+            continue
+        used = set(chosen.values())
+        pool = [c for c in colors if c not in used] or colors
+        chosen[slot] = min(pool, key=lambda c: hue_distance(c, target))
+    return chosen
+
+
+def scene_svg(colors):
     """Schematic scene: sky, sun, hills, lawn, brown house, tree, flowers."""
-    sky = roles.get("sky_blue", "#46C8E0")
-    cloud = roles.get("background", "#F7F1E1")
-    sun = roles.get("sunny_yellow", "#F4C430")
-    halo = roles.get("true_orange", "#E06D2B")
-    hill = roles.get("deep_green", "#2E6B30")
-    grass = roles.get("soft_green", "#7EB521")
-    brown = roles.get("outline_dark", "#3B241A")
-    maroon = roles.get("rich_accent", "#7D2027")
-    tree = roles.get("deep_green", "#2E6B30")
+    sky = colors["sky"]
+    cloud = colors["background"]
+    sun = colors["sun"]
+    halo = colors["halo"]
+    hill = colors["hill"]
+    grass = colors["grass"]
+    brown = colors["brown"]
+    maroon = colors["maroon"]
+    tree = colors["hill"]
     return f"""<svg viewBox="0 0 320 200" width="100%" role="img" aria-label="Schematic scene">
   <rect width="320" height="200" fill="{sky}"/>
   <ellipse cx="70" cy="40" rx="30" ry="12" fill="{cloud}"/>
@@ -159,7 +190,7 @@ def render(palettes, title):
             SECTION.format(
                 name=html.escape(palette["name"]),
                 palette_id=html.escape(palette_id),
-                scene=scene_svg(role_colors(palette["rows"])),
+                scene=scene_svg(scene_colors(palette["rows"])),
                 cards="".join(cards),
             )
         )
