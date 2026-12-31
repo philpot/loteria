@@ -2,7 +2,10 @@
 """Render a color CSV as an HTML swatch sheet, for judging colors by eye.
 
 Usage (from the project root):
+    python3 -I tools/palette_view.py
+        Renders every CSV in tools/palette_data/ to artifacts/palette_view_<name>.html.
     python3 -I tools/palette_view.py <colors.csv> <out.html>
+        Renders one file to the given path.
 
 Expected columns: palette_id, palette_name, role, color_name, hex, use_on_cards.
 Rows are grouped by palette_id (in file order). If palette_id is missing, all rows
@@ -16,6 +19,10 @@ import html
 import pathlib
 import re
 import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+DATA_DIR = HERE / "palette_data"
+ARTIFACT_DIR = HERE.parent / "artifacts"
 
 HEX_RE = re.compile(r"^#?([0-9A-Fa-f]{6})$")
 
@@ -159,17 +166,28 @@ def render(palettes, title):
     return PAGE.format(title=html.escape(title), sections="\n".join(sections))
 
 
-def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: palette_view.py <colors.csv> <out.html>")
-    src, out = sys.argv[1], sys.argv[2]
+def build(src, out):
     palettes = load_palettes(src)
     title = "Color palettes: " + ", ".join(p["name"] for p in palettes.values())
-    out_path = pathlib.Path(out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(render(palettes, title), encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(palettes, title), encoding="utf-8")
     total = sum(len(p["rows"]) for p in palettes.values())
     print(f"wrote {out} with {len(palettes)} palettes, {total} colors")
+
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        sources = sorted(DATA_DIR.glob("*.csv"))
+        if not sources:
+            sys.exit(f"no CSV files in {DATA_DIR}")
+        jobs = [(path, ARTIFACT_DIR / f"palette_view_{path.stem}.html") for path in sources]
+    elif len(args) == 2:
+        jobs = [(pathlib.Path(args[0]), pathlib.Path(args[1]))]
+    else:
+        sys.exit("usage: palette_view.py [<colors.csv> <out.html>]")
+    for src, out in jobs:
+        build(src, out)
 
 
 if __name__ == "__main__":
