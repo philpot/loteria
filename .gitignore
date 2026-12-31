@@ -245,3 +245,14 @@ generated_labels*/
 obs/art/
 obs/configs/
 obs/generated/
+
+# Large art and media folders: kept on disk, not in git
+/vellum/
+/fully_cropped_art/
+/textures/
+/raw_art/
+/final_cards/
+/by_texture/
+/pil_script/
+/seed/
+/src/loteria/ffg/flux_art/
