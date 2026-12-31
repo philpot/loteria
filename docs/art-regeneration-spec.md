@@ -1,6 +1,6 @@
 # Art regeneration spec
 
-Notes for the next art generation pass. Everything here comes from measuring the 56 Gemini exports in `ddd/export/` and from the constraints of printing at playing-card size. The headline is that the current exports carry defects that no post-processing can fully remove, and all of them are avoidable by changing what we ask for.
+Notes for the next art generation pass. Everything here comes from measuring the 56 Gemini exports in `assets/art/` and from the constraints of printing at playing-card size. The headline is that the current exports carry defects that no post-processing can fully remove, and all of them are avoidable by changing what we ask for.
 
 ## The single most important change
 
