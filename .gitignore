@@ -240,11 +240,17 @@ generated_labels*/
 *.bak
 *~
 .DS_Store
+tools/palette_data/
+artifacts/
+
+fonts/
 
 # Superseded assets and configs kept on disk only (see .local/reorg/plan.md)
 obs/art/
 obs/configs/
 obs/generated/
+obs/placeholders/
+obs/refactor/
 
 # Large art and media folders: kept on disk, not in git
 /vellum/
